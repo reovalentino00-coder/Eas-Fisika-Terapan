@@ -1,0 +1,666 @@
+%% =====================================================================
+%%  Analisis Dinamika Rotasi Turbin Angin: Inersia Rotor dan Respons Dinamis
+%%  Format  : IEEEtran (jurnal, dua kolom)
+%%  Compiler: pdfLaTeX (default Overleaf)
+%%
+%%  Struktur proyek:
+%%    main.tex
+%%    figures/   fig2_cp.png ... fig6_twomass.png  (+ fig1_gui.jpg: tangkapan layar GUI)
+%%    code/      wt_*.m, run_sweeps.m (MATLAB), wt_plots.gp (GNUplot)
+%% =====================================================================
+\documentclass[journal]{IEEEtran}
+
+% ------------------------- Paket dasar -------------------------------
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[indonesian]{babel}
+\usepackage{amsmath,amssymb,bm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{cite}
+\usepackage{xcolor}
+\usepackage{microtype}
+\usepackage[caption=false,font=footnotesize]{subfig}
+\usepackage{siunitx}
+\usepackage{listings}
+\usepackage[hidelinks]{hyperref}
+
+\sisetup{
+  output-decimal-marker = {,},
+  input-decimal-markers = {,},
+  group-digits          = integer,
+  group-separator       = {.},
+  group-minimum-digits  = 4,
+  detect-weight         = true,
+  per-mode              = symbol
+}
+
+% Satuan tambahan
+\DeclareSIUnit{\rpm}{rpm}
+
+% ------------------------- Pewarnaan tautan --------------------------
+\definecolor{tautan}{HTML}{1F4E79}
+\hypersetup{
+  colorlinks = true,
+  linkcolor  = tautan,
+  citecolor  = tautan,
+  urlcolor   = tautan,
+  pdftitle   = {Analisis Dinamika Rotasi Turbin Angin: Inersia Rotor dan Respons Dinamisnya},
+  pdfauthor  = {Reo Valentino Gunarto Putra dan Bintang Aqila Priyantono Putra}
+}
+
+% ------------------------- Gaya listing kode -------------------------
+\definecolor{kKomentar}{HTML}{2E7D32}
+\definecolor{kKata}{HTML}{0B3D91}
+\definecolor{kString}{HTML}{B3541E}
+\definecolor{kLatar}{HTML}{F7F7F9}
+\definecolor{kGaris}{HTML}{BDBDBD}
+\definecolor{kNomor}{HTML}{808080}
+
+\lstdefinelanguage{Gnuplot}{
+  morekeywords = {set,unset,plot,replot,using,with,title,lines,linespoints,
+                  lw,lc,dt,pt,ls,axes,layout,multiplot,terminal,output,
+                  key,xlabel,ylabel,y2label,ytics,y2tics,grid,style,line,
+                  size,font,enhanced,box,top,bottom,left,right,mirror,nomirror},
+  sensitive    = true,
+  morecomment  = [l]{\#},
+  morestring   = [b]",
+}
+
+\lstset{
+  basicstyle        = \ttfamily\fontsize{6.2}{7.4}\selectfont,
+  keywordstyle      = \color{kKata}\bfseries,
+  commentstyle      = \color{kKomentar}\itshape,
+  stringstyle       = \color{kString},
+  numberstyle       = \tiny\color{kNomor},
+  numbers           = left,
+  numbersep         = 4pt,
+  stepnumber        = 1,
+  backgroundcolor   = \color{kLatar},
+  frame             = single,
+  rulecolor         = \color{kGaris},
+  framesep          = 2pt,
+  xleftmargin       = 10pt,
+  xrightmargin      = 1pt,
+  breaklines        = true,
+  breakatwhitespace = false,
+  prebreak          = \raisebox{0ex}[0ex][0ex]{\ensuremath{\hookleftarrow}},
+  postbreak         = \mbox{\textcolor{kNomor}{$\hookrightarrow$}\space},
+  columns           = fullflexible,
+  keepspaces        = true,
+  showstringspaces  = false,
+  tabsize           = 4,
+  captionpos        = b,
+  aboveskip         = 4pt,
+  belowskip         = 4pt,
+  literate          = {->}{{$\rightarrow$}}2
+}
+
+% ------------------------- Pengaturan lain ---------------------------
+\renewcommand{\figurename}{Gambar}
+\renewcommand{\tablename}{Tabel}
+\renewcommand{\thetable}{\Roman{table}}
+\renewcommand{\refname}{Daftar Pustaka}
+
+\newcommand{\gs}{\ensuremath{g}}
+\newcommand{\Cd}{\ensuremath{C_{d}}}
+\newcommand{\Frone}{\ensuremath{\mathit{Fr}_{1}}}
+
+\graphicspath{{figures/}}
+\hyphenation{ham-bat-an per-sa-ma-an}
+
+% =====================================================================
+\begin{document}
+
+\title{Analisis Dinamika Rotasi Turbin Angin: Inersia Rotor dan Respons
+Dinamisnya Berbasis Simulasi MATLAB, GUI, dan GNUplot}
+
+\author{%
+  \IEEEauthorblockN{Reo Valentino Gunarto Putra\IEEEauthorrefmark{1},
+                    Bintang Aqila Priyantono Putra\IEEEauthorrefmark{1}, dan
+                    Ahmad Radhy, S.Si., M.Si.\IEEEauthorrefmark{2}}
+  \IEEEauthorblockA{\IEEEauthorrefmark{1}Mahasiswa, \textit{Teknologi Rekayasa
+                    Instrumentasi}, \textit{Institut Teknologi Sepuluh
+                    Nopember}, Surabaya, Indonesia\\
+                    NRP 2042251088 dan 2042261119}
+  \IEEEauthorblockA{\IEEEauthorrefmark{2}Dosen Pembimbing, \textit{Teknologi
+                    Rekayasa Instrumentasi}, \textit{Institut Teknologi
+                    Sepuluh Nopember}, Surabaya, Indonesia}
+}
+
+\markboth{Paper Dinamika Rotasi Turbin Angin}{}
+\maketitle
+
+% ------------------------------ Abstrak -------------------------------
+\begin{abstract}
+Rotor turbin angin berukuran besar memiliki momen inersia yang sangat besar
+sehingga kecepatan putarnya tidak dapat mengikuti perubahan angin secara
+seketika. Penelitian ini menganalisis dinamika rotasi dan respons dinamis
+rotor akibat inersia menggunakan simulator MATLAB yang dilengkapi antarmuka
+grafis (GUI) dan visualisasi GNUplot. Parameter mekanik diambil dari turbin
+acuan NREL 5-MW, sedangkan koefisien daya memakai pendekatan analitik dan
+pengendali torsi optimal $T_g = k_{opt}\omega^{2}$. Model satu massa
+menghasilkan konstanta waktu linear $\tau = 2J\lambda_{opt}^{2}/(3\rho\pi
+R^{4}C_{p,max}V)$ yang bernilai \SIrange{7,3}{9,4}{\second} pada inersia total
+\SI{43,78e6}{\kilogram\meter\squared}, dan waktu naik 63,2\% hasil simulasi
+sebesar \SI{8,86}{\second} untuk langkah angin 7 ke \SI{9}{\meter\per\second}.
+Pada angin turbulen, efisiensi penjejakan $C_p$ turun dari \SI{98,5}{\percent}
+ke \SI{94,0}{\percent} ketika inersia dinaikkan enam belas kali (dari
+$0{,}25J_0$ ke $4J_0$), sementara simpangan baku kecepatan rotor turun dari
+\SI{1,12}{\rpm} ke \SI{0,37}{\rpm}. Model dua massa menunjukkan osilasi puntir
+poros teredam pada \SI{2,22}{\hertz} dengan rasio redaman \num{0,05}. Model
+bersifat ideal dan belum divalidasi terhadap data pengukuran.
+\end{abstract}
+
+\begin{IEEEkeywords}
+turbin angin, dinamika rotasi, momen inersia, konstanta waktu, kontrol torsi
+optimal, NREL 5-MW, MATLAB, GUI, GNUplot.
+\end{IEEEkeywords}
+
+% =====================================================================
+\section{Pendahuluan}
+\IEEEPARstart{T}{urbin} angin mengubah energi kinetik angin menjadi energi
+mekanik pada rotor, kemudian menjadi listrik melalui generator. Pada turbin
+berskala megawatt, rotor tiga bilah berdiameter lebih dari seratus meter
+memiliki momen inersia puluhan juta $\si{\kilogram\meter\squared}$, sehingga
+kecepatan putarnya berubah lambat terhadap fluktuasi angin
+\cite{burton,manwell}. Sifat ini menguntungkan karena meredam fluktuasi
+daya dan beban, tetapi merugikan karena rotor tertinggal dari kecepatan optimal
+yang menjejak kecepatan angin sehingga sebagian energi tidak tertangkap
+\cite{burton,heier}.
+
+Karena itu, hubungan antara inersia rotor dan respons dinamis menjadi dasar
+perancangan pengendali kecepatan variabel. Turbin acuan NREL 5-MW
+\cite{jonkman} banyak dipakai sebagai kasus studi karena seluruh data
+mekaniknya terbuka. Pada penelitian ini, parameternya dipakai untuk
+membangun simulator ringkas dengan MATLAB sebagai mesin perhitungan, GUI
+sebagai sarana interaksi, dan GNUplot untuk grafik \cite{mathworks,gnuplot}.
+
+Kontribusi penelitian ini adalah: (1) formulasi model rotasi satu massa dan
+dua massa lengkap dengan konstanta waktu analitik; (2) implementasi simulator
+dan GUI; (3) analisis pengaruh inersia pada respons langkah, angin turbulen,
+dan frekuensi puntir poros; serta (4) alur ekspor data ke GNUplot.
+
+% =====================================================================
+\section{Landasan Teori}
+
+\subsection{Daya dan Torsi Aerodinamika}
+Daya yang diekstraksi rotor dari angin berkecepatan $v$ adalah \cite{burton}
+\begin{equation}
+  P_a = \tfrac{1}{2}\,\rho\,A\,C_p(\lambda,\beta)\,v^{3}, \qquad
+  \lambda = \frac{\omega R}{v}
+  \label{eq:daya}
+\end{equation}
+dengan $\rho$ rapat massa udara, $A = \pi R^{2}$ luas sapuan rotor, $\omega$
+kecepatan sudut rotor, $\beta$ sudut pitch, dan $\lambda$ rasio kecepatan
+ujung. Torsi aerodinamika adalah
+\begin{equation}
+  T_a = \frac{P_a}{\omega}
+      = \tfrac{1}{2}\,\rho\,A\,R\,\frac{C_p(\lambda,\beta)}{\lambda}\,v^{2}
+  \label{eq:torsi}
+\end{equation}
+
+\subsection{Koefisien Daya}
+Koefisien daya didekati dengan fungsi analitik \cite{heier,slootweg}
+\begin{equation}
+  C_p = 0{,}5176\left(\frac{116}{\lambda_i} - 0{,}4\beta - 5\right)
+        e^{-21/\lambda_i} + 0{,}0068\,\lambda
+  \label{eq:cp}
+\end{equation}
+\begin{equation}
+  \frac{1}{\lambda_i} = \frac{1}{\lambda + 0{,}08\beta}
+                      - \frac{0{,}035}{\beta^{3} + 1}
+  \label{eq:li}
+\end{equation}
+dengan $\beta$ dalam derajat. Nilai $C_{p,max}$ dan $\lambda_{opt}$ pada
+$\beta = \SI{0}{\degree}$ dicari secara numerik.
+
+\subsection{Dinamika Rotasi Satu Massa}
+Dengan seluruh besaran diacu ke poros kecepatan rendah, persamaan gerak rotasi
+adalah
+\begin{equation}
+  J\,\frac{d\omega}{dt} = T_a(\omega, v) - T_g, \qquad
+  J = J_r + N^{2}J_{g}
+  \label{eq:gerak}
+\end{equation}
+dengan $J_r$ inersia rotor, $J_g$ inersia generator pada poros cepat, dan $N$
+rasio gearbox. Di bawah kecepatan angin nominal (daerah operasi 2), torsi
+generator mengikuti hukum torsi optimal \cite{jonkman}
+\begin{equation}
+  T_g = k_{opt}\,\omega^{2}, \qquad
+  k_{opt} = \frac{\rho\,\pi\,R^{5}\,C_{p,max}}{2\,\lambda_{opt}^{3}}
+  \label{eq:kopt}
+\end{equation}
+sehingga keadaan setimbang terjadi pada $\lambda = \lambda_{opt}$, yaitu
+$\omega_0 = \lambda_{opt}V_0/R$.
+
+\subsection{Linearisasi dan Konstanta Waktu}
+Linearisasi \eqref{eq:gerak} di sekitar titik setimbang dengan memakai
+$dC_p/d\lambda = 0$ di $\lambda_{opt}$ memberikan
+$\partial T_a/\partial\omega = -\tfrac{1}{2}\rho\pi R^{4}V_0C_{p,max}/
+\lambda_{opt}^{2}$ dan $2k_{opt}\omega_0 = \rho\pi R^{4}V_0C_{p,max}/
+\lambda_{opt}^{2}$. Fungsi alih dari kecepatan angin ke kecepatan rotor
+adalah sistem orde satu:
+\begin{equation}
+  G(s) = \frac{\Delta\omega(s)}{\Delta v(s)}
+       = \frac{\lambda_{opt}/R}{\tau s + 1}, \qquad
+  \tau = \frac{2\,J\,\lambda_{opt}^{2}}{3\,\rho\,\pi\,R^{4}\,C_{p,max}\,V_0}
+  \label{eq:tau}
+\end{equation}
+Konstanta waktu $\tau$ sebanding dengan $J$ dan berkurang pada angin yang
+lebih kencang. Frekuensi sudut $1/\tau$ menjadi batas fluktuasi angin yang
+masih dijejak rotor.
+
+\subsection{Model Dua Massa}
+Untuk menangkap elastisitas poros penggerak, rotor dan generator dimodelkan
+sebagai dua massa yang dihubungkan pegas-peredam puntir:
+\begin{equation}
+  \begin{aligned}
+    J_r\dot{\omega}_r &= T_a - T_s, \\
+    J_g^{\prime}\dot{\omega}_g &= T_s - k_{opt}\,\omega_g^{2}, \\
+    T_s &= K_s\,\theta + D_s(\omega_r - \omega_g), \quad
+    \dot{\theta} = \omega_r - \omega_g
+  \end{aligned}
+  \label{eq:duamassa}
+\end{equation}
+dengan $J_g^{\prime} = N^{2}J_g$. Frekuensi alami dan rasio redaman puntir
+adalah
+\begin{equation}
+  f_n = \frac{1}{2\pi}\sqrt{K_s\!\left(\frac{1}{J_r}
+        + \frac{1}{J_g^{\prime}}\right)}, \qquad
+  \zeta = \frac{D_s}{2\sqrt{K_s J_{eq}}}, \quad
+  J_{eq} = \frac{J_r J_g^{\prime}}{J_r + J_g^{\prime}}
+  \label{eq:fn}
+\end{equation}
+
+\subsection{Angin Turbulen dan Efisiensi Penjejakan}
+Angin turbulen dibangkitkan sebagai jumlah sinusoida dengan amplitudo dari
+spektrum Kaimal \cite{kaimal,iec}:
+\begin{equation}
+  v(t) = V_0 + \sum_{k=1}^{N_k} a_k \sin(2\pi f_k t + \varphi_k), \quad
+  S(f) = \frac{4\sigma^{2}L_u/V_0}{\left(1 + 6fL_u/V_0\right)^{5/3}}
+  \label{eq:kaimal}
+\end{equation}
+dengan $a_k = \sqrt{2S(f_k)\Delta f_k}$ yang dinormalkan ke deviasi baku
+$\sigma = \mathit{TI}\cdot V_0$, $L_u = \SI{340,2}{\meter}$, dan fasa
+$\varphi_k$ tetap sehingga hasil dapat diulang. Efisiensi penjejakan
+koefisien daya didefinisikan
+\begin{equation}
+  \eta_t = \frac{\int C_p\,v^{3}\,dt}{C_{p,max}\int v^{3}\,dt}
+           \times \SI{100}{\percent}
+  \label{eq:eta}
+\end{equation}
+
+% =====================================================================
+\section{Metodologi}
+
+\subsection{Parameter Turbin}
+Parameter mekanik dan geometri diambil dari turbin acuan NREL 5-MW
+\cite{jonkman} (Tabel~\ref{tab:param}). Inersia rotor tidak dipublikasikan
+pada laporan spesifikasi, melainkan dihitung oleh modul ElastoDyn; nilai yang
+dilaporkan penulis laporan tersebut sebesar
+\SI{38,76e6}{\kilogram\meter\squared} \cite{forum}. Beberapa nilai lain
+yang beredar sedikit berbeda (sekitar \SI{38,68e6}{\kilogram\meter\squared}).
+
+\begin{table}[!t]
+  \caption{Parameter Turbin Acuan NREL 5-MW}
+  \label{tab:param}
+  \centering
+  \footnotesize
+  \renewcommand{\arraystretch}{1.12}
+  \begin{tabular}{@{}lr@{}}
+    \toprule
+    \textbf{Parameter} & \textbf{Nilai} \\
+    \midrule
+    Daya nominal                     & \SI{5}{\mega\watt} \\
+    Jari-jari rotor $R$              & \SI{63}{\meter} \\
+    Kecepatan angin nominal          & \SI{11,4}{\meter\per\second} \\
+    Kecepatan rotor nominal          & \SI{12,1}{\rpm} \\
+    Rasio gearbox $N$                & 97 \\
+    Inersia rotor $J_r$              & \SI{38,76e6}{\kilogram\meter\squared} \\
+    Inersia generator (poros cepat)  & \SI{534,116}{\kilogram\meter\squared} \\
+    Kekakuan puntir $K_s$            & \SI{867,6e6}{\newton\meter\per\radian} \\
+    Redaman puntir $D_s$             & \SI{6,215e6}{\newton\meter\second\per\radian} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Kurva $C_p$ turbin NREL yang sebenarnya tidak dipakai; sebagai gantinya
+digunakan fungsi analitik \eqref{eq:cp}. Perbedaannya kecil untuk
+tujuan ini (Tabel~\ref{tab:turunan}), tetapi $\lambda_{opt}$ model
+(\num{8,10}) berbeda dari nilai turbin NREL (\num{7,55}).
+
+\begin{table}[!t]
+  \caption{Parameter Turunan Model}
+  \label{tab:turunan}
+  \centering
+  \footnotesize
+  \renewcommand{\arraystretch}{1.12}
+  \begin{tabular}{@{}lr@{}}
+    \toprule
+    \textbf{Besaran} & \textbf{Nilai} \\
+    \midrule
+    $\lambda_{opt}$ / $C_{p,max}$   & 8,10 / 0,480 \\
+    $k_{opt}$                       & \SI{1,725e6}{\newton\meter\second\squared\per\radian\squared} \\
+    $J_g' = N^{2}J_g$               & \SI{5,025e6}{\kilogram\meter\squared} \\
+    Inersia total $J_0 = J_r + J_g'$ & \SI{43,78e6}{\kilogram\meter\squared} \\
+    $f_n$ / $\zeta$ (poros)         & \SI{2,22}{\hertz} / 0,050 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Simulasi dengan MATLAB}
+Fungsi \texttt{wt\_params.m} memuat parameter dan mencari $\lambda_{opt}$
+dengan \texttt{fminbnd}. Model satu massa (\texttt{wt\_singlemass.m}) dan dua
+massa (\texttt{wt\_twomass.m}) diselesaikan dengan \texttt{ode45}.
+Fungsi \texttt{wt\_wind.m} membangkitkan angin turbulen deterministik,
+sedangkan \texttt{wt\_step\_metrics.m} dan \texttt{wt\_turb\_metrics.m}
+menghitung metrik respons. Skrip \texttt{run\_sweeps.m} menulis hasil ke berkas
+\texttt{.dat}. Kode lengkap ada pada Lampiran.
+
+\subsection{Antarmuka Grafis (GUI)}
+GUI dibangun dengan \texttt{uifigure} pada \texttt{wt\_gui.m}. Panel kiri
+berisi tujuh masukan (angin awal dan akhir, faktor inersia $J/J_0$, angin
+rata-rata, intensitas turbulensi, dan dua durasi simulasi) serta tiga tombol.
+Panel kanan menampilkan kurva $C_p(\lambda)$, respons langkah, kecepatan rotor
+pada angin turbulen, torsi poros, dan ringkasan numerik, seperti pada
+Gambar~\ref{fig:gui}.
+
+% --- Gambar 1: tangkapan layar GUI -----------------------------------
+% Jalankan wt_gui di MATLAB, ambil tangkapan layar, simpan sebagai
+% figures/fig1_gui.jpg (atau .png lalu ubah ekstensi di bawah).
+\begin{figure}[!t]
+  \centering
+  \IfFileExists{figures/fig1_gui.jpg}{%
+    \includegraphics[width=\columnwidth]{fig1_gui.jpg}%
+  }{%
+    \fbox{\parbox[c][4.2cm][c]{0.88\columnwidth}{\centering\small\itshape
+      [Tempel tangkapan layar jendela \texttt{wt\_gui}\\
+      sebagai \texttt{figures/fig1\_gui.jpg}]}}%
+  }
+  \caption{Tampilan antarmuka grafis simulator dinamika rotasi turbin angin.}
+  \label{fig:gui}
+\end{figure}
+
+\subsection{Visualisasi dengan GNUplot}
+Tombol ekspor pada GUI (atau \texttt{run\_sweeps.m}) menghasilkan berkas data
+yang dibaca skrip \texttt{wt\_plots.gp} untuk membuat lima gambar PNG dengan
+terminal \texttt{pngcairo}, huruf Times, dan gaya garis yang dapat dibedakan
+pada cetak hitam-putih.
+
+\subsection{Skenario Uji}
+Tiga skenario dipakai: (i) langkah angin 7 ke \SI{9}{\meter\per\second}
+dari kondisi setimbang dengan faktor inersia $J/J_0 \in \{0{,}25;\,0{,}5;\,1;\,2;\,4\}$;
+(ii) angin turbulen berkecepatan rata-rata \SI{7}{\meter\per\second} dan
+$\mathit{TI} = \SI{15}{\percent}$ selama \SI{600}{\second}; dan (iii) langkah
+yang sama pada model dua massa untuk melihat torsi poros. Kecepatan angin
+dipilih agar rotor tetap di bawah kecepatan nominal, sehingga pengendali
+pitch tidak diperlukan.
+
+% =====================================================================
+\section{Hasil dan Pembahasan}
+
+\subsection{Kurva Koefisien Daya}
+Gambar~\ref{fig:cp} menunjukkan $C_p(\lambda)$ untuk tiga sudut pitch. Pada
+$\beta = \SI{0}{\degree}$ nilai maksimum $C_{p,max} = \num{0,480}$ dicapai
+pada $\lambda_{opt} = \num{8,10}$, dan menurun cepat jika $\beta$ dinaikkan.
+Puncaknya sedikit tidak simetris: pada penyimpangan $\lambda_{opt} \pm 3$,
+$C_p$ turun ke \num{0,275} di sisi kiri dan \num{0,302} di sisi kanan,
+sehingga rotor yang tertinggal dari angin (nilai $\lambda$ di bawah optimal)
+sedikit lebih merugikan daripada rotor yang terlalu cepat.
+
+\begin{figure}[!t]
+  \centering
+  \includegraphics[width=\columnwidth]{fig2_cp.png}
+  \caption{Koefisien daya terhadap rasio kecepatan ujung untuk tiga sudut
+  pitch.}
+  \label{fig:cp}
+\end{figure}
+
+\subsection{Respons Langkah dan Pengaruh Inersia}
+Pada langkah angin 7 ke \SI{9}{\meter\per\second}, kecepatan rotor setimbang
+naik dari \SI{8,59}{\rpm} ke \SI{11,05}{\rpm}. Energi kinetik rotor
+$\tfrac{1}{2}J\omega^{2}$ naik sebesar \SI{11,6}{\mega\joule}; energi ini
+harus berasal dari kelebihan torsi aerodinamika, itulah sebabnya respons
+tidak seketika. Respons berbentuk eksponensial tanpa lonjakan
+(Gambar~\ref{fig:step}), sesuai model orde satu \eqref{eq:tau}.
+Tabel~\ref{tab:step} merangkum hasilnya.
+
+\begin{figure}[!t]
+  \centering
+  \includegraphics[width=\columnwidth]{fig3_step.png}
+  \caption{Respons kecepatan rotor terhadap langkah angin 7 ke
+  \SI{9}{\meter\per\second} untuk tiga faktor inersia.}
+  \label{fig:step}
+\end{figure}
+
+\begin{table}[!t]
+  \caption{Respons Langkah Angin 7 ke \SI{9}{\meter\per\second}}
+  \label{tab:step}
+  \centering
+  \footnotesize
+  \setlength{\tabcolsep}{3.4pt}
+  \renewcommand{\arraystretch}{1.15}
+  \begin{tabular}{@{}cccccc@{}}
+    \toprule
+    $\bm{J/J_0}$ & $\bm{J}$ & $\bm{t_{63}}$ & $\bm{t_s}$ &
+    $\bm{\tau}$ \textbf{(7 m/s)} & $\bm{\tau}$ \textbf{(9 m/s)} \\
+    & \textbf{(10$^{\bm{6}}$ kg\,m$^{\bm{2}}$)} & \textbf{(s)} & \textbf{(s)} &
+    \textbf{(s)} & \textbf{(s)} \\
+    \midrule
+    0,25 &  10,95 &  2,22 &   7,8 &  2,35 &  1,83 \\
+    0,5  &  21,89 &  4,43 &  15,4 &  4,70 &  3,66 \\
+    1    &  43,78 &  8,86 &  30,8 &  9,40 &  7,31 \\
+    2    &  87,57 & 17,72 &  61,7 & 18,80 & 14,63 \\
+    4    & 175,14 & 35,44 & 123,3 & 37,61 & 29,25 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Waktu naik 63,2\% ($t_{63}$) dan waktu tunak 2\% ($t_s$) bertambah
+sebanding dengan $J$: menggandakan inersia menggandakan kedua waktu. Karena
+$\tau$ bergantung pada kecepatan angin, simulasi nonlinear menghasilkan
+$t_{63}$ yang berada di antara $\tau$ linear pada \SI{7}{\meter\per\second}
+dan \SI{9}{\meter\per\second} (Gambar~\ref{fig:tau}); untuk $J_0$, nilai
+\SI{8,86}{\second} berada di antara \SI{9,40}{\second} dan \SI{7,31}{\second}.
+Dengan $\tau \approx \SI{8}{\second}$, frekuensi sudut batas $1/\tau$ setara
+sekitar \SI{0,02}{\hertz}, sehingga fluktuasi angin yang lebih cepat dari
+sekitar 50 detik dilemahkan oleh rotor.
+
+\begin{figure}[!t]
+  \centering
+  \includegraphics[width=\columnwidth]{fig4_tau.png}
+  \caption{Konstanta waktu terhadap inersia total: prediksi linear
+  \eqref{eq:tau} dan waktu naik hasil simulasi.}
+  \label{fig:tau}
+\end{figure}
+
+\subsection{Respons terhadap Angin Turbulen}
+Gambar~\ref{fig:turb} memperlihatkan angin turbulen (rata-rata
+\SI{7,01}{\meter\per\second}, deviasi baku \SI{1,05}{\meter\per\second},
+rentang \SIrange{4,25}{9,60}{\meter\per\second}) dan kecepatan rotor untuk tiga
+inersia. Rotor berinersia kecil mengikuti angin lebih rapat tetapi
+berfluktuasi lebih besar; rotor berinersia besar bergerak halus namun
+tertinggal.
+
+\begin{figure}[!t]
+  \centering
+  \includegraphics[width=\columnwidth]{fig5_turbulence.png}
+  \caption{Angin turbulen (atas) dan kecepatan rotor untuk tiga faktor inersia
+  (bawah).}
+  \label{fig:turb}
+\end{figure}
+
+\begin{table}[!t]
+  \caption{Metrik Angin Turbulen (600 s, $V_0 = \SI{7}{\meter\per\second}$,
+  $\mathit{TI} = \SI{15}{\percent}$)}
+  \label{tab:turb}
+  \centering
+  \footnotesize
+  \setlength{\tabcolsep}{3.4pt}
+  \renewcommand{\arraystretch}{1.15}
+  \begin{tabular}{@{}cccccc@{}}
+    \toprule
+    $\bm{J/J_0}$ & $\bm{\eta_t}$ \textbf{(\%)} & \textbf{Rata-rata} &
+    \textbf{Std} & \textbf{Min} & \textbf{Maks} \\
+    & & \textbf{(rpm)} & \textbf{(rpm)} & \textbf{(rpm)} & \textbf{(rpm)} \\
+    \midrule
+    0,25 & 98,48 & 8,61 & 1,12 & 6,16 & 11,14 \\
+    0,5  & 97,57 & 8,62 & 1,01 & 6,60 & 10,96 \\
+    1    & 96,32 & 8,63 & 0,83 & 6,99 & 10,55 \\
+    2    & 94,96 & 8,63 & 0,60 & 7,42 & 10,10 \\
+    4    & 94,03 & 8,62 & 0,37 & 7,91 &  9,53 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Tabel~\ref{tab:turb} menunjukkan pertukaran (\textit{trade-off}) utama:
+menaikkan inersia enam belas kali menurunkan efisiensi penjejakan dari
+\SI{98,48}{\percent} ke \SI{94,03}{\percent} (selisih \SI{4,45}{\percent}
+poin), tetapi menurunkan simpangan baku kecepatan rotor dari
+\SI{1,12}{\rpm} ke \SI{0,37}{\rpm}, yaitu sekitar tiga kali lebih halus.
+Kecepatan rata-rata hampir tidak berubah karena rotor tetap berayun di
+sekitar kecepatan optimal. Efisiensi pada tabel dihitung dari penangkapan
+daya aerodinamika; energi yang tersimpan dan dilepas oleh inersia tidak
+dihitung terpisah.
+
+\subsection{Dinamika Puntir Poros (Model Dua Massa)}
+Pada langkah angin yang sama, torsi aerodinamika pada kecepatan awal melonjak
+seketika dari \SI{1,40}{\mega\newton\meter} ke \SI{2,49}{\mega\newton\meter},
+sementara torsi poros $T_s$ naik bertahap dengan osilasi teredam
+(Gambar~\ref{fig:twomass}). Periode osilasi hasil simulasi sekitar
+\SI{0,45}{\second} ($\approx \SI{2,2}{\hertz}$), sesuai prediksi analitik
+\eqref{eq:fn}: $f_n = \SI{2,22}{\hertz}$ dan $\zeta = \num{0,050}$. Rasio
+redaman kecil membuat osilasi bertahan beberapa siklus. Setelah beberapa
+detik, kecepatan rotor model dua massa dan satu massa pada $t = \SI{20}{\second}$
+hampir identik (\SI{10,8383}{\rpm} dan \SI{10,8381}{\rpm}), sehingga model
+satu massa memadai untuk dinamika lambat. Skala waktu keduanya terpisah
+sekitar dua puluh kali ($\tau \approx \SI{9}{\second}$ terhadap periode
+puntir \SI{0,45}{\second}).
+
+\begin{figure}[!t]
+  \centering
+  \includegraphics[width=\columnwidth]{fig6_twomass.png}
+  \caption{Torsi poros pada model dua massa setelah langkah angin 7 ke
+  \SI{9}{\meter\per\second}.}
+  \label{fig:twomass}
+\end{figure}
+
+\subsection{Keterbatasan}
+Beberapa penyederhanaan perlu dicatat: (i) kurva $C_p$ analitik umum dipakai
+sebagai pengganti kurva turbin NREL ($\lambda_{opt}$ \num{8,10} terhadap
+\num{7,55}); (ii) hanya daerah operasi 2, tanpa pembatas kecepatan nominal
+dan pengendali pitch; (iii) angin satu titik tanpa perataan spasial pada
+rotor sehingga fluktuasi cepat lebih besar daripada kondisi nyata; (iv)
+generator dan konverter dianggap mengikuti torsi acuan seketika, rugi mekanik
+dan dinamika aliran induksi tidak dimodelkan; (v) elastisitas bilah dan
+menara tidak ada; dan (vi) belum divalidasi terhadap OpenFAST atau data
+lapangan. Angka kuantitatif karenanya paling tepat dibaca sebagai tren
+dan orde besaran.
+
+% =====================================================================
+\section{Kesimpulan}
+Simulator dinamika rotasi turbin angin berbasis MATLAB dengan GUI dan GNUplot
+berhasil dikembangkan. Konstanta waktu rotor berbanding lurus dengan inersia
+dan berbanding terbalik dengan kecepatan angin; pada turbin acuan NREL 5-MW
+dengan $J_0 = \SI{43,78e6}{\kilogram\meter\squared}$, nilainya
+\SIrange{7,3}{9,4}{\second} pada \SIrange{9}{7}{\meter\per\second}. Inersia
+yang lebih besar memperhalus kecepatan rotor tetapi menurunkan efisiensi
+penjejakan $C_p$ (\SI{98,5}{\percent} ke \SI{94,0}{\percent} untuk
+$0{,}25J_0$ ke $4J_0$). Model dua massa menunjukkan mode puntir poros pada
+\SI{2,22}{\hertz} dengan redaman \num{0,05}, terpisah jauh dari dinamika
+kecepatan rotor. Pengembangan berikutnya meliputi pengendali pitch untuk
+daerah operasi 3, kurva $C_p$ turbin NREL yang sebenarnya, perataan angin
+pada rotor, dan validasi terhadap OpenFAST.
+
+% =====================================================================
+%  Daftar Pustaka
+% =====================================================================
+\begin{thebibliography}{12}
+\bibitem{burton}
+T.~Burton, N.~Jenkins, D.~Sharpe, and E.~Bossanyi, \emph{Wind Energy
+  Handbook}, 2nd~ed. Chichester, U.K.: Wiley, 2011.
+
+\bibitem{manwell}
+J.~F. Manwell, J.~G. McGowan, and A.~L. Rogers, \emph{Wind Energy Explained:
+  Theory, Design and Application}, 2nd~ed. Chichester, U.K.: Wiley, 2009.
+
+\bibitem{heier}
+S.~Heier, \emph{Grid Integration of Wind Energy Conversion Systems},
+  2nd~ed. Chichester, U.K.: Wiley, 2006.
+
+\bibitem{slootweg}
+J.~G. Slootweg, H.~Polinder, and W.~L. Kling, ``Dynamic modelling of a wind
+  turbine with doubly fed induction generator,'' in \emph{Proc. IEEE Power
+  Eng. Soc. Summer Meeting}, 2001.
+
+\bibitem{jonkman}
+J.~Jonkman, S.~Butterfield, W.~Musial, and G.~Scott, ``Definition of a 5-MW
+  reference wind turbine for offshore system development,'' National
+  Renewable Energy Laboratory, Golden, CO, USA, Tech. Rep. NREL/TP-500-38060,
+  Feb. 2009.
+
+\bibitem{forum}
+J.~Jonkman, ``Drivetrain properties of 5MW wind turbine (test18),'' NREL
+  Forum. [Online]. Available:
+  \url{https://forums.nrel.gov/t/drivetrain-properties-of-5mw-wind-turbine-test18/2607}
+
+\bibitem{kaimal}
+J.~C. Kaimal, J.~C. Wyngaard, Y.~Izumi, and O.~R. Cot{\'e}, ``Spectral
+  characteristics of surface-layer turbulence,'' \emph{Q. J. R. Meteorol.
+  Soc.}, vol.~98, no.~417, pp.~563--589, 1972.
+
+\bibitem{iec}
+\emph{Wind Energy Generation Systems -- Part 1: Design Requirements},
+  IEC Standard 61400-1, 2019.
+
+\bibitem{mathworks}
+The MathWorks, Inc., ``{MATLAB} documentation: ode45 and uifigure,'' 2024.
+  [Online]. Available: \url{https://www.mathworks.com/help/matlab/}
+
+\bibitem{gnuplot}
+T.~Williams, C.~Kelley, \emph{et~al.}, ``Gnuplot: an interactive plotting
+  program,'' 2020. [Online]. Available: \url{http://www.gnuplot.info}
+\end{thebibliography}
+
+% =====================================================================
+%  Lampiran: Kode Program
+% =====================================================================
+\appendices
+\section{Kode Program}
+
+\subsection*{A. \texttt{wt\_params.m} --- Parameter turbin dan konstanta kontrol}
+\lstinputlisting[language=Matlab]{code/wt_params.m}
+
+\subsection*{B. \texttt{wt\_cp.m} --- Koefisien daya analitik}
+\lstinputlisting[language=Matlab]{code/wt_cp.m}
+
+\subsection*{C. \texttt{wt\_aero\_torque.m} --- Torsi aerodinamika}
+\lstinputlisting[language=Matlab]{code/wt_aero_torque.m}
+
+\subsection*{D. \texttt{wt\_singlemass.m} --- Dinamika rotasi satu massa}
+\lstinputlisting[language=Matlab]{code/wt_singlemass.m}
+
+\subsection*{E. \texttt{wt\_twomass.m} --- Model dua massa}
+\lstinputlisting[language=Matlab]{code/wt_twomass.m}
+
+\subsection*{F. \texttt{wt\_wind.m} --- Pembangkit angin turbulen}
+\lstinputlisting[language=Matlab]{code/wt_wind.m}
+
+\subsection*{G. \texttt{wt\_step\_metrics.m} --- Metrik respons langkah}
+\lstinputlisting[language=Matlab]{code/wt_step_metrics.m}
+
+\subsection*{H. \texttt{wt\_turb\_metrics.m} --- Metrik angin turbulen}
+\lstinputlisting[language=Matlab]{code/wt_turb_metrics.m}
+
+\subsection*{I. \texttt{run\_sweeps.m} --- Sapuan parameter dan ekspor data}
+\lstinputlisting[language=Matlab]{code/run_sweeps.m}
+
+\subsection*{J. \texttt{wt\_gui.m} --- Antarmuka grafis (\texttt{uifigure})}
+\lstinputlisting[language=Matlab]{code/wt_gui.m}
+
+\subsection*{K. \texttt{wt\_plots.gp} --- Skrip grafik (GNUplot)}
+\lstinputlisting[language=Gnuplot]{code/wt_plots.gp}
+
+\end{document}
